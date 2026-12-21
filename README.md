@@ -23,7 +23,7 @@ Navigasi utama: tombol **TV ⇄ Radio** di header; halaman beranda tetap tersedi
 - **TV fullscreen**: klik kanal langsung putar fullscreen; Back/Esc/remote menutup player.
 - **Pemutar radio**: ringkas satu baris (judul, wilayah, status, kontrol); volume selalu **100%** dan slider volume dihapus sesuai permintaan.
 - **Kontrol remote TV**: Prev/Next channel, D-pad/Enter/OK, glow pada tombol saat pindah kanal via remote.
-- **Panel Admin**: tombol pengaturan di header membuka panel dengan PIN `170884`. Hanya admin yang bisa **perbarui data**, **scan kanal di background** (pilih negara + TV/Radio), menerbitkan/menghapus **notifikasi pop-up**, dan keluar sesi admin. Tombol perbarui/scan untuk pengguna umum dihapus. Notifikasi memakai `localStorage`, jadi tampil di browser/profile yang sama (web statis tanpa backend).
+- **Panel Admin**: tombol pengaturan di header membuka panel dengan PIN yang disimpan terpisah (tanya pemilik). Hanya admin yang bisa **perbarui data**, **scan kanal di background** (pilih negara + TV/Radio), menerbitkan/menghapus **notifikasi pop-up**, dan keluar sesi admin. Tombol perbarui/scan untuk pengguna umum dihapus. Notifikasi memakai `localStorage`, jadi tampil di browser/profile yang sama (web statis tanpa backend).
 - **Buffering & loading**: video selalu dimulai dari resolusi terendah, lalu ABR hls.js menaikkan kualitas secara bertahap mengikuti bandwidth (estimasi awal 250 kbps, upswitch pelan, downswitch cepat), **maksimal 480p** agar beban encoder/decoder rendah; stream yang hanya punya varian di atas 480p memakai varian terendahnya. Overlay progress tengah video; saat buffering >10 detik saat menonton, aplikasi menanyakan user untuk pindah kanal atau tetap menunggu.
 - **Urutan kanal**: semua kanal diurutkan berdasarkan **nama**; drop-down/pilihan urutan dihapus. Fitur favorit juga dihapus.
 - **Filter**: kategori, provinsi, negara (multi). Penanda negara ditampilkan ringkas sebagai **bendera**, dengan **jumlah kanal/stasiun tepat di sebelahnya**; klik bendera untuk membuka **pop-up pilih negara** (cari, pilih semua tampil, semua negara). Kategori **Nasional/Regional hanya berlaku untuk kanal Indonesia**.
@@ -91,7 +91,7 @@ python3 update_downloads.py
 bash android/build.sh             # hasil: android/TVRadioID-1.9.apk
 ```
 
-Persyaratan: Android SDK platform 35, build-tools 35.0.0, platform-tools, dan JDK 17. Skrip otomatis memakai `/home/apahudi/Android/jdk-17` bila `java` belum ada di `PATH`. Keystore: `android/tvradio.keystore` (alias `tvradio`, password `tvradio`).
+Persyaratan: Android SDK platform 35, build-tools 35.0.0, platform-tools, dan JDK 17. Skrip otomatis memakai `/home/apahudi/Android/jdk-17` bila `java` belum ada di `PATH`. Keystore disimpan terpisah oleh pemilik (alias dan password tidak dicantumkan di repo).
 
 SDK terpasang di `/home/apahudi/Android/Sdk`. Untuk memasang komponen yang dibutuhkan:
 
