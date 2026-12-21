@@ -8,7 +8,7 @@
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f6f4" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121110" />
   <script>try{var m=localStorage.getItem('tvradio_color_mode');if(m!=='dark'&&m!=='light'){var o=localStorage.getItem('tvradio_theme');m=(o==='dark'||o==='ubuntu')?'dark':(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');}if(m==='dark')document.documentElement.classList.add('dark');}catch(e){}</script>
-  <link rel="stylesheet" href="style.css?v=44" />
+  <link rel="stylesheet" href="style.css?v=45" />
   <link rel="stylesheet" href="compact.css?v=2" />
 </head>
 <body data-page="tv">
@@ -170,8 +170,8 @@
           </div>
         </div>
         <div class="video-nav">
-          <button type="button" class="video-nav-btn" id="video-prev" aria-label="Kanal sebelumnya">‹ Prev Channel</button>
-          <button type="button" class="video-nav-btn" id="video-next" aria-label="Kanal berikutnya">Next Channel ›</button>
+          <button type="button" class="video-nav-btn" id="video-prev" aria-label="Kanal sebelumnya">‹ Sebelumnya</button>
+          <button type="button" class="video-nav-btn" id="video-next" aria-label="Kanal berikutnya">Berikutnya ›</button>
           <button type="button" class="video-nav-btn" id="video-cc" aria-label="Subtitle" aria-pressed="false">CC</button>
           <select id="video-cc-track" class="video-cc-select" aria-label="Pilih subtitle" hidden></select>
           <button class="fp-close" id="video-close" aria-label="Tutup pemutar video">✕</button>
@@ -184,6 +184,10 @@
             <div class="video-overlay-inner">
               <div class="video-spinner" aria-hidden="true"></div>
               <div class="video-overlay-text" id="video-overlay-text">Memuat…</div>
+              <div class="video-actions" id="video-actions" hidden>
+                <button type="button" class="video-action-btn" id="video-retry">Coba Lagi</button>
+                <button type="button" class="video-action-btn" id="video-next-alt">Kanal Berikutnya ›</button>
+              </div>
             </div>
           </div>
         </div>
@@ -208,6 +212,10 @@
       </div>
       <button class="fp-close" id="fp-close" aria-label="Tutup pemutar">✕</button>
     </div>
+    <div class="fp-actions" id="fp-actions" hidden>
+      <button type="button" class="fp-action-btn" id="fp-retry">Coba Lagi</button>
+      <button type="button" class="fp-action-btn" id="fp-next">Stasiun Berikutnya ›</button>
+    </div>
   </div>
 
   <nav class="bottom-nav" aria-label="Navigasi utama">
@@ -218,9 +226,9 @@
   </nav>
 
   <script src="hls.min.js?v=1"></script>
-  <script src="stations-data.js?v=8"></script>
+  <script src="stations-data.js?v=9"></script>
   <script src="channel-source.js?v=5"></script>
   <script src="extras.js?v=3"></script>
-  <script src="script.js?v=56"></script>
+  <script src="script.js?v=57"></script>
 </body>
 </html>

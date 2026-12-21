@@ -162,7 +162,7 @@
     <a class="bottom-nav-item" href="radio.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M4.93 19.07a10 10 0 0 1 0-14.14"/><path d="M7.76 16.24a6 6 0 0 1 0-8.49"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg><span>Radio</span></a>
     <a class="bottom-nav-item" href="download.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Unduh</span></a>
   </nav>
-  <script src="stations-data.js?v=8"></script>
+  <script src="stations-data.js?v=9"></script>
   <script src="downloads.js?v=1"></script>
   <script src="downloads-ui.js?v=1"></script>
   <script src="channel-source.js?v=5"></script>
@@ -214,8 +214,41 @@
     const radio = document.getElementById('go-radio');
     const data = Array.isArray(window.STATIONS_DATA) ? window.STATIONS_DATA : [];
     const names = new Intl.DisplayNames(['id'], { type: 'region' });
+    // Hitungan beranda harus sama dengan yang benar-benar tampil di halaman
+    // TV/Radio: kanal duplikat digabung, kode UK dinormalisasi ke GB, dan
+    // kanal offline/geo-blocked yang disembunyikan tidak ikut dihitung.
+    const normCountry = (c) => { const x = String(c||'').trim().toUpperCase(); return x === 'UK' ? 'GB' : x; };
+    const normName = (name) => String(name||'').toLowerCase().replace(/\+/g,'plus')
+      .replace(/\((indonesia|geo-blocked|not 24\/7)\)/gi,'')
+      .replace(/\(?\d{3,4}p\)?/gi,'')
+      .replace(/\b(SD|HD|FHD|UHD|4K|720|1080)\b/gi,'')
+      .replace(/\[[^\]]*\]/g,'')
+      .replace(/[^\p{L}\p{N}]/gu,'');
+    const score = (s) => (s.status==='online'?8:0) + (/^https:\/\//i.test(String(s.stream||''))?4:0)
+      + (s.logo?2:0) + (s.verified?1:0)
+      + (!/\b(HD|SD|FHD|UHD|4K)\b|\(indonesia\)/i.test(String(s.name||''))?3:0);
+    const groups = new Map();
+    data.forEach(s => {
+      if (!s || !s.id) return;
+      const keyName = normName(s.name);
+      const key = keyName.length >= 3 ? `${s.type||''}|${normCountry(s.country)}|${keyName}` : `id|${s.id}`;
+      if (!groups.has(key) || score(s) > score(groups.get(key))) groups.set(key, s);
+    });
+    let hideOffline = true, offlineMarks = {}, excludeMarks = {};
+    try {
+      hideOffline = (localStorage.getItem('tvradio_hide_offline') || 'true') === 'true';
+      offlineMarks = JSON.parse(localStorage.getItem('tvradio_offline_marks') || '{}') || {};
+      excludeMarks = JSON.parse(localStorage.getItem('tvradio_exclude_geo') || '{}') || {};
+    } catch {}
+    const GEO = new Set([400,401,403,405,406,429,451]);
     const counts = new Map();
-    data.forEach(s => { const c = String(s.country||'').toUpperCase(); if (/^[A-Z]{2}$/.test(c)) counts.set(c, (counts.get(c)||0)+1); });
+    groups.forEach(s => {
+      const c = normCountry(s.country);
+      if (!/^[A-Z]{2}$/.test(c)) return;
+      const hidden = hideOffline && (offlineMarks[s.id] || excludeMarks[s.id]
+        || s.status === 'offline' || GEO.has(Number(s.httpCode || 0)));
+      if (!hidden) counts.set(c, (counts.get(c)||0)+1);
+    });
     const entries = Array.from(counts.entries()).map(([code,n]) => {
       let name = code; try { name = names.of(code) || code; } catch {}
       return {code, name, n};
@@ -225,7 +258,7 @@
       const saved = localStorage.getItem('tvradio_country');
       selected = saved == null || saved === ''
         ? ['ID']
-        : saved.split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+        : Array.from(new Set(saved.split(',').map(s => normCountry(s)).filter(Boolean)));
     } catch {}
 
     function renderList() {

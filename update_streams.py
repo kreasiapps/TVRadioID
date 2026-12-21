@@ -60,7 +60,7 @@ def check_stream(station):
 
 
 def write_initial_data(stations):
-    payload = json.dumps(stations, ensure_ascii=False, indent=2)
+    payload = json.dumps(stations, ensure_ascii=False, separators=(",", ":"))
     INITIAL_FILE.write_text(
         "/* Data stasiun bawaan. Sumber utama untuk refresh: stations.json */\n"
         f"window.STATIONS_DATA = {payload};\n",
