@@ -13,9 +13,9 @@
       url: 'https://raw.githubusercontent.com/Free-TV/IPTV/refs/heads/master/playlist.m3u8',
     },
     {
-      id: 'iptv-indonesia',
-      name: 'IPTV Indonesia',
-      url: 'https://raw.githubusercontent.com/akuncadangans1tu-beep/iptv-indonesia/refs/heads/main/index.m3u',
+      id: 'iptv-org-indonesia',
+      name: 'iptv-org Indonesia',
+      url: 'https://iptv-org.github.io/iptv/countries/id.m3u',
     },
     {
       id: 'indroze',

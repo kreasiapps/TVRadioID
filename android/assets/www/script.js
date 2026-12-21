@@ -23,7 +23,7 @@
   const CHANNEL_SOURCE_URL = 'https://raw.githubusercontent.com/Free-TV/IPTV/refs/heads/master/playlist.m3u8';
   const ALT_SOURCES = [
     CHANNEL_SOURCE_URL,
-    'https://raw.githubusercontent.com/akuncadangans1tu-beep/iptv-indonesia/refs/heads/main/index.m3u',
+    'https://iptv-org.github.io/iptv/countries/id.m3u',
     'https://raw.githubusercontent.com/indroze/IPTV-Indonesia/refs/heads/main/playlist.m3u',
     'https://raw.githubusercontent.com/yositapjani/iptv-indonesia/refs/heads/main/indonesia.m3u',
     'https://m3u8-player.net/id/free-indonesia-iptv-playlist/',
@@ -773,7 +773,7 @@
   }
 
   function render() {
-    const items = sortItems(stations.filter(visibleStation));
+    const items = sortItems(stations.filter((s) => visibleStation(s)));
     const frag = document.createDocumentFragment();
     const groupByAlpha = !gridView && isTv;
 
@@ -1136,7 +1136,7 @@
   }
   function startScan() {
     if (scanning) { stopScan('Scan dihentikan'); return; }
-    const items = stations.filter(visibleStation);
+    const items = stations.filter((s) => visibleStation(s));
     if (!items.length) { toast('Tidak ada kanal untuk discan'); return; }
     scanning = true;
     scanQueue = items.slice();
