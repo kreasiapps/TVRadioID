@@ -19,7 +19,7 @@ BT="$SDK/build-tools/35.0.0"
 ANDROID_JAR="$SDK/platforms/android-35/android.jar"
 KEYSTORE="$HERE/tvradio.keystore"
 KEYPASS="tvradio"
-OUT="$HERE/TVRadioID-1.9.apk"
+OUT="$HERE/TVRadioID-2.0.apk"
 
 for f in "$BT/aapt2" "$BT/d8" "$BT/apksigner" "$BT/zipalign" "$ANDROID_JAR"; do
   if [ ! -f "$f" ]; then
@@ -49,8 +49,8 @@ echo "==> Kompilasi resource"
   -A "$HERE/assets" \
   --min-sdk-version 21 \
   --target-sdk-version 35 \
-  --version-code 11 \
-  --version-name 1.9 \
+  --version-code 12 \
+  --version-name 2.0 \
   "$HERE/build/res.zip"
 
 echo "==> Kompilasi Java"
