@@ -463,7 +463,18 @@
     try { localStorage.setItem(OFFLINE_KEY, JSON.stringify(offlineMarks)); } catch { /* ignore */ }
   }
   function loadExcludeMarks() {
-    try { return JSON.parse(localStorage.getItem(EXCLUDE_KEY) || '{}') || {}; } catch { return {}; }
+    try {
+      const raw = JSON.parse(localStorage.getItem(EXCLUDE_KEY) || '{}') || {};
+      const now = Date.now();
+      const clean = {};
+      // Tanda exclude lama tidak boleh menyembunyikan kanal selamanya:
+      // kegagalan sesaat/versi lama kedaluwarsa dalam 24 jam, sama seperti
+      // tanda offline. (CNN Indonesia pernah hilang dari pencarian karenanya.)
+      Object.entries(raw).forEach(([id, mark]) => {
+        if (mark && now - Number(mark.at || 0) < AUTO_REFRESH_MS) clean[id] = mark;
+      });
+      return clean;
+    } catch { return {}; }
   }
   function saveExcludeMarks() {
     try { localStorage.setItem(EXCLUDE_KEY, JSON.stringify(excludeMarks)); } catch { /* ignore */ }
