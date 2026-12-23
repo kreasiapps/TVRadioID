@@ -63,6 +63,14 @@ IPTV_ORG_CATEGORY_CAPS = {
 IPTV_ORG_COUNTRY_CAP = 90
 RADIO_BROWSER_COUNTRIES = ["ID", "MY", "SG"]
 
+# Stream yang terbukti salah negara dan tidak boleh masuk lagi dari sumber
+# mana pun: URL ini INews India (iptv-org INews.in, bahasa Telugu), pernah
+# terlabel "iNews" Indonesia dari playlist Yosita. Belum ada stream iNews
+# Indonesia yang hidup di sumber-sumber yang dipakai pipeline ini.
+BLOCKED_STREAMS = {
+    "https://cdn.pishow.tv/ott/live/411/master.m3u8",
+}
+
 
 def load_stations():
     if DATA_FILE.exists():
@@ -242,6 +250,8 @@ def merge_candidates(stations, candidates):
     added = 0
     alternatives = 0
     for candidate in candidates:
+        if candidate["stream"] in BLOCKED_STREAMS:
+            continue
         if candidate["stream"] in by_url:
             continue
         existing = by_key.get(station_key(candidate))

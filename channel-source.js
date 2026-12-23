@@ -56,6 +56,13 @@
     @media(max-width:560px){.channel-update-wrap{top:8px}.channel-update-banner{flex-wrap:wrap}.cub-btn{width:100%}}
   `;
 
+  // Stream yang terbukti salah negara: playlist Yosita menamai URL ini
+  // "iNews" (Indonesia), padahal isinya INews India (iptv-org: INews.in).
+  // Jangan masukkan lagi lewat tombol Perbaharui sumber eksternal.
+  const BLOCKED_STREAMS = new Set([
+    'https://cdn.pishow.tv/ott/live/411/master.m3u8',
+  ]);
+
   const pending = new Map();
   let checking = false;
 
@@ -174,7 +181,7 @@
       try { arr = JSON.parse(read(key(CHANNELS_KEY, source)) || '[]'); } catch { /* ignore */ }
       if (!Array.isArray(arr)) return;
       arr.forEach((s) => {
-        if (!s || ids.has(String(s.id)) || urls.has(String(s.stream || ''))) return;
+        if (!s || BLOCKED_STREAMS.has(String(s.stream || '')) || ids.has(String(s.id)) || urls.has(String(s.stream || ''))) return;
         ids.add(String(s.id));
         if (s.stream) urls.add(String(s.stream));
         all.push(s);
@@ -283,7 +290,7 @@
     const text = await fetchPlaylist(source.url);
     const entries = parsePlaylist(text);
     if (!entries.length) throw new Error('playlist kosong');
-    const channels = entries.map((entry) => toChannel(entry, source));
+    const channels = entries.filter((entry) => !BLOCKED_STREAMS.has(entry.url)).map((entry) => toChannel(entry, source));
     const signature = await hashText(text);
     write(key(CHANNELS_KEY, source), JSON.stringify(channels));
     write(key(SIG_KEY, source), signature);
