@@ -1,0 +1,13 @@
+# Bukan aset web — jangan unggah ke Worker
+.git/
+.github/
+Unduh/
+android/
+linux/
+macos/
+*.py
+*.md
+LICENSE
+.gitignore
+wrangler.toml
+.assetsignore

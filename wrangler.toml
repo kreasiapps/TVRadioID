@@ -1,0 +1,10 @@
+# TVRadioID — Worker aset statis untuk tv.stb.biz.id
+name = "tvradio"
+compatibility_date = "2026-12-08"
+workers_dev = true
+
+[assets]
+directory = "."
+
+[observability]
+enabled = true
