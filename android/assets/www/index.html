@@ -247,7 +247,11 @@
     groups.forEach(s => {
       const c = normCountry(s.country);
       if (!/^[A-Z]{2}$/.test(c)) return;
-      const hidden = hideOffline && (offlineMarks[s.id] || excludeMarks[s.id]
+      // Tanda gagal lokal lama tidak mengurangi hitungan kanal yang menurut
+      // data online; script.js membersihkan tanda itu saat halaman TV/Radio
+      // dimuat, jadi hitungan beranda harus memakai aturan yang sama.
+      const localMark = (offlineMarks[s.id] || excludeMarks[s.id]) && s.status !== 'online';
+      const hidden = hideOffline && (localMark
         || s.status === 'offline' || GEO.has(Number(s.httpCode || 0)));
       if (!hidden) counts.set(c, (counts.get(c)||0)+1);
     });

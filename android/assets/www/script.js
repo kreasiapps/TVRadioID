@@ -480,6 +480,24 @@
     try { localStorage.setItem(EXCLUDE_KEY, JSON.stringify(excludeMarks)); } catch { /* ignore */ }
   }
   let excludeMarks = loadExcludeMarks();
+  // Tanda gagal lokal dari sesi sebelumnya tidak boleh menghilangkan kanal
+  // yang menurut data terbaru online (mis. stream diperbaiki/no-referrer):
+  // bersihkan tandanya saat halaman dimuat supaya kanal muncul lagi dan bisa
+  // dicoba tanpa menunggu kedaluwarsa 24 jam. Kegagalan di sesi berjalan
+  // tetap ditandai dan tampil berlabel Off (sessionFailedIds).
+  function pruneStaleLocalMarks(list) {
+    let changedOffline = false;
+    let changedExclude = false;
+    (list || []).forEach((s) => {
+      if (!s || s.status !== 'online') return;
+      if ([400, 401, 403, 405, 406, 429, 451].includes(Number(s.httpCode || 0))) return;
+      if (offlineMarks[s.id]) { delete offlineMarks[s.id]; changedOffline = true; }
+      if (excludeMarks[s.id]) { delete excludeMarks[s.id]; changedExclude = true; }
+    });
+    if (changedOffline) saveOfflineMarks();
+    if (changedExclude) saveExcludeMarks();
+  }
+  pruneStaleLocalMarks(stations);
   function isExcluded(station) {
     return Boolean(station && excludeMarks[station.id]);
   }
@@ -634,17 +652,9 @@
       }
       lastRefresh = Date.now();
       try { localStorage.setItem(LAST_REFRESH_KEY, String(lastRefresh)); } catch { /* ignore */ }
-      let changedExclude = false;
-      fresh.forEach((s) => {
-        if (excludeMarks[s.id]) {
-          const code = Number(s.httpCode || 0);
-          if (s.status === 'online' && !GEO_BLOCK_CODES.has(code)) {
-            delete excludeMarks[s.id];
-            changedExclude = true;
-          }
-        }
-      });
-      if (changedExclude) saveExcludeMarks();
+      // Data segar yang menyatakan kanal online membatalkan tanda gagal
+      // lokal lama (offline maupun exclude), sama seperti saat muat awal.
+      pruneStaleLocalMarks(fresh);
       refreshStatusUI();
       if (window.scrollY !== scrollY) window.scrollTo(0, scrollY);
       if (manual) toast('Daftar diperbarui');
@@ -698,7 +708,11 @@
 
   function visibleStation(s, ignoreSearch) {
     const country = normalizeCountry(s.country);
+    // Pencarian eksplisit selalu menemukan kanal, termasuk yang gagal/offline
+    // (tampil berlabel Off dan bisa dicoba lagi); penyembunyian hideOffline
+    // hanya berlaku untuk daftar jelajah dan navigasi Berikutnya/Sebelumnya.
     const keepVisible = sessionFailedIds.has(s.id) ||
+      (!ignoreSearch && Boolean(searchQuery)) ||
       (currentStation && currentStation.id === s.id) ||
       (videoStation && videoStation.id === s.id);
     return s.type === page &&
