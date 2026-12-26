@@ -760,3 +760,54 @@ html.dark .admin-mode label:has(:checked) { color: var(--accent); }
     scroll-behavior: auto !important;
   }
 }
+
+/* ===== QR Remote: HP jadi remote ===== */
+.remote-btn {
+  position: relative;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 42px; height: 42px; min-width: 42px; padding: 0; border-radius: 12px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  cursor: pointer; transition: border-color var(--transition), color var(--transition), background var(--transition);
+}
+.remote-btn:hover { border-color: var(--accent); color: var(--accent); }
+.remote-btn .remote-dot {
+  position: absolute; top: 6px; right: 6px; width: 8px; height: 8px;
+  border-radius: 50%; background: var(--border); display: none;
+}
+.remote-btn.remote-connected { border-color: var(--accent); color: var(--accent); }
+.remote-btn.remote-connected .remote-dot { display: block; background: #16a34a; }
+.remote-modal {
+  position: fixed; inset: 0; z-index: 260;
+  display: flex; align-items: center; justify-content: center;
+  padding: 1.25rem;
+}
+.remote-backdrop { position: absolute; inset: 0; background: rgba(18, 17, 16, 0.6); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.remote-card {
+  position: relative; z-index: 1; width: 100%; max-width: 380px;
+  max-height: calc(100dvh - 2.5rem); overflow: auto;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 20px; padding: 1.6rem 1.4rem 1.35rem;
+  box-shadow: 0 24px 60px rgba(28, 25, 23, 0.25); text-align: center;
+  animation: slideUp 0.25s ease;
+}
+.remote-close { position: absolute; top: 0.6rem; right: 0.7rem; }
+.remote-card h2 { font-size: 1.2rem; font-weight: 700; margin-bottom: 0.15rem; }
+.remote-sub { color: var(--muted); font-size: 0.85rem; margin-bottom: 0.9rem; }
+.remote-qr {
+  display: flex; align-items: center; justify-content: center;
+  width: min(280px, 78vw); aspect-ratio: 1; margin: 0 auto 0.9rem;
+  border-radius: 16px; background: #fff; padding: 10px; overflow: hidden;
+}
+.remote-qr svg { width: 100%; height: 100%; display: block; }
+.remote-code-line { color: var(--muted); font-size: 0.85rem; }
+.remote-code-line strong { color: var(--text); letter-spacing: 0.18em; font-size: 1.05rem; }
+.remote-status { margin-top: 0.55rem; font-size: 0.85rem; font-weight: 600; color: var(--accent-strong); }
+html.dark .remote-status { color: var(--accent); }
+@media (max-width: 719px) {
+  .remote-modal { align-items: flex-end; padding: 0; }
+  .remote-card {
+    max-width: none; max-height: 94dvh;
+    border-radius: 24px 24px 0 0; border-bottom: none;
+    padding-bottom: calc(1.35rem + env(safe-area-inset-bottom, 0px));
+  }
+}

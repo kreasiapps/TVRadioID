@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>QR Remote | TVRadioID</title>
+  <meta name="description" content="HP sebagai remote untuk TVRadioID." />
+  <meta name="theme-color" content="#121110" />
+  <style>
+    :root{color-scheme:dark;--bg:#121110;--surface:#1e1d1b;--surface-2:#282623;--border:#37342f;--text:#f5f3f0;--muted:#a8a29e;--accent:#ea580c;--accent-strong:#f97316}
+    *{box-sizing:border-box;margin:0;padding:0}
+    [hidden]{display:none!important}
+    body{min-height:100dvh;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--text);padding:1rem 1rem calc(1.5rem + env(safe-area-inset-bottom,0px));max-width:560px;margin:0 auto}
+    button,input{font:inherit}
+    button{cursor:pointer}
+    :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    header{display:flex;align-items:center;gap:.6rem;margin-bottom:1rem}
+    .brand{font-weight:800;font-size:1.1rem;letter-spacing:-.02em}
+    .brand span{color:var(--accent)}
+    .status{margin-left:auto;font-size:.78rem;font-weight:700;color:var(--muted);display:flex;align-items:center;gap:.4rem;text-align:right}
+    .status .dot{width:9px;height:9px;border-radius:50%;background:#78716c;flex:0 0 auto}
+    .status.on{color:#4ade80}
+    .status.on .dot{background:#22c55e}
+    .status.err{color:#f87171}
+    .status.err .dot{background:#ef4444}
+    .now{display:flex;align-items:center;gap:1rem;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:1.1rem;margin-bottom:1rem}
+    .now-logo{width:64px;height:64px;flex:0 0 auto;border-radius:16px;background:var(--surface-2);display:flex;align-items:center;justify-content:center;font-size:1.5rem;font-weight:800;color:var(--accent);overflow:hidden}
+    .now-logo img{width:100%;height:100%;object-fit:contain;background:#fff}
+    .now-name{font-size:1.25rem;font-weight:800;line-height:1.2;overflow-wrap:anywhere}
+    .now-sub{color:var(--muted);font-size:.85rem;margin-top:.2rem}
+    .controls{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:.7rem;margin-bottom:.7rem}
+    .ctl{min-height:68px;border-radius:18px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:.95rem;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.15rem}
+    .ctl .ic{font-size:1.5rem;line-height:1}
+    .ctl:active{border-color:var(--accent);color:var(--accent-strong)}
+    .ctl.main{background:var(--accent);border-color:var(--accent);color:#fff}
+    .ctl.main:active{background:var(--accent-strong);color:#fff}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin-bottom:1rem}
+    .row .ctl{min-height:56px;flex-direction:row;gap:.5rem}
+    .row .ctl .ic{font-size:1.15rem}
+    .volume{display:flex;align-items:center;gap:.8rem;background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:.8rem 1rem;margin-bottom:1rem}
+    .volume button{min-width:52px;min-height:52px;border-radius:14px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:1.2rem}
+    .volume input[type=range]{flex:1;accent-color:var(--accent);height:44px}
+    .search{width:100%;min-height:54px;padding:.8rem 1rem;border-radius:16px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:16px;margin-bottom:.7rem}
+    .search::placeholder{color:var(--muted)}
+    .list{display:flex;flex-direction:column;gap:.45rem}
+    .item{display:flex;align-items:center;gap:.8rem;width:100%;min-height:60px;text-align:left;padding:.55rem .8rem;border-radius:16px;border:1px solid var(--border);background:var(--surface);color:var(--text)}
+    .item:active{border-color:var(--accent)}
+    .item.active{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--surface))}
+    .item-logo{width:44px;height:44px;flex:0 0 auto;border-radius:12px;background:var(--surface-2);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--accent);overflow:hidden}
+    .item-logo img{width:100%;height:100%;object-fit:contain;background:#fff}
+    .item-name{font-weight:700;overflow-wrap:anywhere}
+    .item-sub{color:var(--muted);font-size:.78rem;margin-top:.1rem}
+    .hint{color:var(--muted);font-size:.85rem;text-align:center;padding:1rem .5rem;line-height:1.6}
+    .section-label{font-size:.72rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:.4rem 0 .55rem}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">TV<span>Radio</span>ID</div>
+    <div class="status" id="status"><span class="dot"></span><span id="status-text">Menghubungkan…</span></div>
+  </header>
+
+  <section class="now" aria-live="polite">
+    <div class="now-logo" id="now-logo">📺</div>
+    <div>
+      <div class="now-name" id="now-name">Belum ada kanal diputar</div>
+      <div class="now-sub" id="now-sub">Pilih kanal di bawah atau tekan Putar di TV.</div>
+    </div>
+  </section>
+
+  <div class="controls">
+    <button type="button" class="ctl" id="btn-prev"><span class="ic">⏮</span>Sebelumnya</button>
+    <button type="button" class="ctl main" id="btn-toggle"><span class="ic" id="toggle-icon">▶</span><span id="toggle-label">Putar</span></button>
+    <button type="button" class="ctl" id="btn-next"><span class="ic">⏭</span>Berikutnya</button>
+  </div>
+
+  <div class="volume" id="volume-row">
+    <button type="button" id="btn-mute" aria-label="Bisukan / bunyikan">🔊</button>
+    <input type="range" id="volume" min="0" max="100" value="80" aria-label="Volume TV" />
+  </div>
+
+  <div class="row">
+    <button type="button" class="ctl" id="btn-fullscreen"><span class="ic">⛶</span>Layar Penuh</button>
+    <button type="button" class="ctl" id="btn-stop"><span class="ic">⏹</span>Berhenti</button>
+  </div>
+
+  <div class="section-label" id="list-label">Pilih kanal</div>
+  <input type="search" class="search" id="search" placeholder="Cari kanal…" aria-label="Cari kanal" autocomplete="off" />
+  <div class="list" id="list"></div>
+  <p class="hint" id="hint" hidden></p>
+
+  <script src="stations-data.js?v=11"></script>
+  <script>
+  (() => {
+    'use strict';
+    // QR Remote sisi HP. Protokol JSON lewat relay /api/remote/ws
+    // (lihat src/worker.js): HP mengirim {type:'command',action,...},
+    // TV mengirim {type:'state',page,station,playing,volume,muted}.
+    const params = new URLSearchParams(location.search);
+    const room = params.get('room') || '';
+    const token = params.get('token') || '';
+    const statusEl = document.getElementById('status');
+    const statusText = document.getElementById('status-text');
+    const nowLogo = document.getElementById('now-logo');
+    const nowName = document.getElementById('now-name');
+    const nowSub = document.getElementById('now-sub');
+    const toggleIcon = document.getElementById('toggle-icon');
+    const toggleLabel = document.getElementById('toggle-label');
+    const volumeRow = document.getElementById('volume-row');
+    const volumeInput = document.getElementById('volume');
+    const muteBtn = document.getElementById('btn-mute');
+    const searchInput = document.getElementById('search');
+    const listEl = document.getElementById('list');
+    const hintEl = document.getElementById('hint');
+    const listLabel = document.getElementById('list-label');
+
+    let ws = null;
+    let reconnectDelay = 1000;
+    let stopped = false;
+    let page = 'tv';
+    let currentId = null;
+    let muted = false;
+
+    function setStatus(text, cls) {
+      statusText.textContent = text;
+      statusEl.className = 'status' + (cls ? ' ' + cls : '');
+    }
+    function wsUrl() {
+      const host = (location.hostname === 'localhost' || location.hostname === '127.0.0.1'
+        || location.hostname === 'tv.stb.biz.id')
+        ? location.host : 'tv.stb.biz.id';
+      const proto = host.startsWith('localhost') || host.startsWith('127.') ? 'ws' : 'wss';
+      return `${proto}://${host}/api/remote/ws?room=${encodeURIComponent(room)}&role=phone&token=${encodeURIComponent(token)}`;
+    }
+    function send(obj) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        try { ws.send(JSON.stringify(obj)); return true; } catch { /* reconnect */ }
+      }
+      return false;
+    }
+    function command(action, extra) {
+      if (!send({ type: 'command', action, ...(extra || {}) })) {
+        setStatus('Belum terhubung ke TV…', 'err');
+      }
+    }
+    function connect() {
+      if (stopped) return;
+      if (!room || !token) {
+        setStatus('Tautan remote tidak lengkap', 'err');
+        hintEl.hidden = false;
+        hintEl.textContent = 'Buka tombol QR Remote di TV lalu pindai QR-nya dengan kamera HP.';
+        return;
+      }
+      setStatus('Menghubungkan…');
+      try { ws = new WebSocket(wsUrl()); } catch { scheduleReconnect(); return; }
+      ws.addEventListener('open', () => {
+        reconnectDelay = 1000;
+        send({ type: 'hello', role: 'phone' });
+        setStatus('Terhubung ke TV', 'on');
+      });
+      ws.addEventListener('message', (event) => {
+        let data;
+        try { data = JSON.parse(event.data); } catch { return; }
+        if (!data) return;
+        if (data.type === 'state') applyState(data);
+        else if (data.type === 'presence' && data.role === 'tv') {
+          setStatus(data.connected ? 'Terhubung ke TV' : 'TV terputus, menunggu…',
+            data.connected ? 'on' : 'err');
+        } else if (data.type === 'error') {
+          stopped = true;
+          setStatus('Remote ditolak', 'err');
+          hintEl.hidden = false;
+          hintEl.textContent = data.message || 'Pindai ulang QR di TV.';
+        }
+      });
+      ws.addEventListener('close', (event) => {
+        ws = null;
+        if (event.code === 4403 || event.code === 4404) {
+          stopped = true;
+          setStatus('Room kedaluwarsa / token salah', 'err');
+          hintEl.hidden = false;
+          hintEl.textContent = 'Buka QR Remote di TV lalu pindai ulang QR yang baru.';
+          return;
+        }
+        if (!stopped) {
+          setStatus('Terputus, menyambung lagi…', 'err');
+          scheduleReconnect();
+        }
+      });
+      ws.addEventListener('error', () => { try { ws && ws.close(); } catch { /* abaikan */ } });
+    }
+    function scheduleReconnect() {
+      setTimeout(connect, reconnectDelay);
+      reconnectDelay = Math.min(10000, reconnectDelay * 2);
+    }
+
+    function initialOf(name) {
+      const clean = String(name || '').replace(/[^A-Za-z0-9 ]/g, ' ').trim();
+      return clean ? clean[0].toUpperCase() : '📺';
+    }
+    function logoHtml(station) {
+      if (station && station.logo) {
+        return `<img src="${station.logo.replace(/"/g, '&quot;')}" alt="" loading="lazy" onerror="this.remove()" />`;
+      }
+      return initialOf(station && station.name);
+    }
+    function applyState(state) {
+      if (state.page === 'tv' || state.page === 'radio') {
+        if (state.page !== page) { page = state.page; renderList(); }
+      }
+      const station = state.station || null;
+      currentId = station ? station.id : null;
+      nowName.textContent = station ? station.name : 'Belum ada kanal diputar';
+      nowSub.textContent = station
+        ? `${page === 'tv' ? 'TV' : 'Radio'}${station.region ? ' · ' + station.region : ''} · ${state.playing ? 'Sedang diputar' : 'Dijeda'}`
+        : 'Pilih kanal di bawah atau tekan Putar di TV.';
+      nowLogo.innerHTML = station ? logoHtml(station) : (page === 'tv' ? '📺' : '📻');
+      toggleIcon.textContent = state.playing ? '⏸' : '▶';
+      toggleLabel.textContent = state.playing ? 'Jeda' : 'Putar';
+      // Volume hanya untuk TV; radio memang tanpa volume.
+      volumeRow.hidden = page !== 'tv';
+      document.getElementById('btn-fullscreen').hidden = page !== 'tv';
+      listLabel.textContent = page === 'tv' ? 'Pilih kanal TV' : 'Pilih stasiun radio';
+      searchInput.placeholder = page === 'tv' ? 'Cari kanal TV…' : 'Cari stasiun radio…';
+      if (typeof state.volume === 'number' && document.activeElement !== volumeInput) {
+        volumeInput.value = String(Math.round(state.volume * 100));
+      }
+      muted = Boolean(state.muted);
+      muteBtn.textContent = muted ? '🔇' : '🔊';
+      listEl.querySelectorAll('.item').forEach((el) => {
+        el.classList.toggle('active', el.dataset.id === currentId);
+      });
+    }
+
+    const allStations = Array.isArray(window.STATIONS_DATA) ? window.STATIONS_DATA : [];
+    function renderList() {
+      const q = searchInput.value.trim().toLowerCase();
+      const items = allStations
+        .filter((s) => (s.type || 'tv') === page)
+        .filter((s) => !q || String(s.name || '').toLowerCase().includes(q))
+        .sort((a, b) => {
+          const aId = a.country === 'ID' ? 0 : 1;
+          const bId = b.country === 'ID' ? 0 : 1;
+          if (aId !== bId) return aId - bId;
+          const aOn = a.status === 'online' ? 0 : 1;
+          const bOn = b.status === 'online' ? 0 : 1;
+          if (aOn !== bOn) return aOn - bOn;
+          return String(a.name || '').localeCompare(String(b.name || ''), 'id');
+        })
+        .slice(0, 60);
+      listEl.innerHTML = '';
+      const frag = document.createDocumentFragment();
+      items.forEach((s) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'item' + (s.id === currentId ? ' active' : '');
+        btn.dataset.id = s.id;
+        const sub = [...new Set([s.city, s.province, s.country && s.country !== 'ID' ? s.country : '']
+          .filter(Boolean))].join(', ');
+        btn.innerHTML = `<span class="item-logo">${logoHtml(s)}</span>`
+          + `<span><span class="item-name"></span><div class="item-sub"></div></span>`;
+        btn.querySelector('.item-name').textContent = s.name || '';
+        btn.querySelector('.item-sub').textContent = sub;
+        btn.addEventListener('click', () => command('playStation', { id: s.id }));
+        frag.appendChild(btn);
+      });
+      listEl.appendChild(frag);
+      if (!items.length) {
+        hintEl.hidden = false;
+        hintEl.textContent = 'Tidak ada yang cocok.';
+      } else if (!stopped) {
+        hintEl.hidden = true;
+      }
+    }
+    searchInput.addEventListener('input', renderList);
+
+    document.getElementById('btn-toggle').addEventListener('click', () => command('toggle'));
+    document.getElementById('btn-prev').addEventListener('click', () => command('prev'));
+    document.getElementById('btn-next').addEventListener('click', () => command('next'));
+    document.getElementById('btn-stop').addEventListener('click', () => command('stop'));
+    document.getElementById('btn-fullscreen').addEventListener('click', () => command('fullscreen'));
+    muteBtn.addEventListener('click', () => command('mute', { value: !muted }));
+    let volumeTimer = null;
+    volumeInput.addEventListener('input', () => {
+      clearTimeout(volumeTimer);
+      volumeTimer = setTimeout(
+        () => command('volume', { value: Number(volumeInput.value) / 100 }), 120);
+    });
+
+    renderList();
+    connect();
+  })();
+  </script>
+</body>
+</html>

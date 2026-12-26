@@ -29,7 +29,7 @@ TEMPLATE = '''<!DOCTYPE html>
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f6f4" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121110" />
   <script>try{{var m=localStorage.getItem('tvradio_color_mode');if(m!=='dark'&&m!=='light'){{var o=localStorage.getItem('tvradio_theme');m=(o==='dark'||o==='ubuntu')?'dark':(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');}}if(m==='dark')document.documentElement.classList.add('dark');}}catch(e){{}}</script>
-  <link rel="stylesheet" href="style.css?v=45" />
+  <link rel="stylesheet" href="style.css?v=46" />
   <link rel="stylesheet" href="compact.css?v=2" />
 </head>
 <body data-page="{page}">
@@ -50,6 +50,10 @@ TEMPLATE = '''<!DOCTYPE html>
         <button type="button" class="theme-toggle-btn" data-theme-toggle aria-label="Mode terang — ketuk untuk mode gelap" aria-pressed="false" title="Mode terang">
           <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
           <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+        </button>
+        <button type="button" class="remote-btn" id="remote-btn" aria-label="QR Remote — HP jadi remote" title="QR Remote — HP jadi remote">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM21 14v.01M14 21v.01M18 18h3v3h-3z"/></svg>
+          <span class="remote-dot" aria-hidden="true"></span>
         </button>
         <button type="button" class="donate-btn" id="donate-btn" aria-label="Donasi via DANA" title="Donasi via DANA">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.6-4.8-9.5-9.1A5.7 5.7 0 0 1 12 5.5a5.7 5.7 0 0 1 9.5 6.4C19.6 16.2 12 21 12 21z"/></svg>
@@ -166,6 +170,19 @@ TEMPLATE = '''<!DOCTYPE html>
     </div>
   </div>
 
+<!-- QR Remote: HP jadi remote -->
+  <div class="remote-modal" id="remote-modal" hidden>
+    <div class="remote-backdrop" id="remote-backdrop"></div>
+    <div class="remote-card" role="dialog" aria-modal="true" aria-labelledby="remote-title">
+      <button type="button" class="fp-close remote-close" id="remote-close" aria-label="Tutup QR Remote">✕</button>
+      <h2 id="remote-title">QR Remote</h2>
+      <p class="remote-sub">Pindai dengan kamera HP untuk menjadikannya remote TVRadioID.</p>
+      <div class="remote-qr" id="remote-qr" aria-label="Kode QR remote"></div>
+      <p class="remote-code-line">Kode room <strong id="remote-code">------</strong></p>
+      <p class="remote-status" id="remote-status" aria-live="polite">Menunggu HP memindai QR…</p>
+    </div>
+  </div>
+
   <!-- Pemutar TV fullscreen -->
   <div class="video-modal" id="video-modal" hidden>
     <div class="video-modal-backdrop" id="video-backdrop"></div>
@@ -235,10 +252,11 @@ TEMPLATE = '''<!DOCTYPE html>
   </nav>
 
   <script src="hls.min.js?v=1"></script>
+  <script src="qrcode.js?v=1"></script>
   <script src="stations-data.js?v=11"></script>
   <script src="channel-source.js?v=7"></script>
   <script src="extras.js?v=3"></script>
-  <script src="script.js?v=59"></script>
+  <script src="script.js?v=61"></script>
 </body>
 </html>
 '''

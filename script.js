@@ -2230,6 +2230,259 @@
   });
   stations = mergeSourceChannels(stations);
 
+  // --- QR Remote: HP jadi remote lewat relay Worker /api/remote/ws ---
+  // Protokol JSON (lihat src/worker.js): TV mengirim {type:'state',...},
+  // HP mengirim {type:'command',action,...}. Perintah divalidasi di sini:
+  // hanya aksi yang dikenal dan id stasiun yang ada di data halaman ini.
+  // Tidak ada jalur ke panel admin/PIN lewat remote.
+  const remoteBtn = document.getElementById('remote-btn');
+  const remoteModal = document.getElementById('remote-modal');
+  const remoteClose = document.getElementById('remote-close');
+  const remoteBackdrop = document.getElementById('remote-backdrop');
+  const remoteQr = document.getElementById('remote-qr');
+  const remoteCode = document.getElementById('remote-code');
+  const remoteStatus = document.getElementById('remote-status');
+  const REMOTE_PUBLIC_ORIGIN = 'https://tv.stb.biz.id';
+  let remoteWs = null;
+  let remoteRoom = '';
+  let remoteToken = '';
+  let remotePhoneConnected = false;
+  let remotePhoneEverConnected = false;
+  let remoteReconnectTimer = null;
+  let remoteStateTimer = null;
+  let remoteLastState = '';
+
+  function remoteRandom(bytes) {
+    const buf = new Uint8Array(bytes);
+    if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(buf);
+    else for (let i = 0; i < bytes; i++) buf[i] = Math.floor(Math.random() * 256);
+    return buf;
+  }
+  function remoteEnsureRoom() {
+    if (remoteRoom && remoteToken) return;
+    const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    remoteRoom = Array.from(remoteRandom(6), (b) => alphabet[b % alphabet.length]).join('');
+    remoteToken = Array.from(remoteRandom(18), (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  function remotePublicOrigin() {
+    // Di APK (appassets.local) dan domain publik QR selalu menunjuk domain
+    // publik; di localhost (uji lokal) pakai origin sendiri.
+    if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') return location.origin;
+    return REMOTE_PUBLIC_ORIGIN;
+  }
+  function remoteWsUrl() {
+    const origin = remotePublicOrigin();
+    const wsOrigin = origin.replace(/^http/, 'ws');
+    return `${wsOrigin}/api/remote/ws?room=${encodeURIComponent(remoteRoom)}&role=tv&token=${encodeURIComponent(remoteToken)}`;
+  }
+  function remoteSetStatus(text) {
+    if (remoteStatus) remoteStatus.textContent = text;
+    if (remoteBtn) {
+      remoteBtn.classList.toggle('remote-connected', remotePhoneConnected);
+      remoteBtn.title = remotePhoneConnected ? 'QR Remote — HP terhubung' : 'QR Remote — HP jadi remote';
+    }
+  }
+  function remoteActiveStation() {
+    return isTv ? videoStation : currentStation;
+  }
+  function remoteStatePayload() {
+    const station = remoteActiveStation();
+    let playing = false;
+    if (isTv) playing = Boolean(videoStation && videoPlayer && !videoPlayer.paused);
+    else playing = Boolean(currentStation && audio && !audio.paused);
+    return {
+      type: 'state',
+      page,
+      station: station ? {
+        id: station.id,
+        name: station.name || '',
+        type: station.type || page,
+        logo: station.logo || '',
+        region: regionOf(station),
+      } : null,
+      playing,
+      volume: isTv && videoPlayer ? videoPlayer.volume : null,
+      muted: isTv && videoPlayer ? videoPlayer.muted : null,
+    };
+  }
+  function remoteSendState(force) {
+    if (!remoteWs || remoteWs.readyState !== WebSocket.OPEN) return;
+    const payload = remoteStatePayload();
+    const key = JSON.stringify(payload);
+    if (!force && key === remoteLastState) return;
+    remoteLastState = key;
+    try { remoteWs.send(key); } catch { /* relay akan reconnect */ }
+  }
+  function remoteHandleCommand(data) {
+    const action = data && data.action;
+    const station = remoteActiveStation();
+    switch (action) {
+      case 'toggle':
+      case 'play':
+      case 'pause': {
+        if (isTv) {
+          if (!videoStation || !videoPlayer) return;
+          if (action === 'pause' || (action === 'toggle' && !videoPlayer.paused)) videoPlayer.pause();
+          else videoPlayer.play().catch(() => {});
+        } else {
+          if (!currentStation) return;
+          const a = ensureAudio();
+          if (audioFailed && action !== 'pause') { playAudio(currentStation); return; }
+          if (action === 'pause' || (action === 'toggle' && !a.paused)) {
+            a.pause();
+            if (fpPlay) fpPlay.textContent = '▶';
+          } else {
+            a.play().then(() => { if (fpPlay) fpPlay.textContent = '⏸'; }).catch(() => {});
+          }
+        }
+        break;
+      }
+      case 'next':
+        if (isTv) switchVideoBy(1); else switchAudioBy(1);
+        break;
+      case 'prev':
+        if (isTv) switchVideoBy(-1); else switchAudioBy(-1);
+        break;
+      case 'stop':
+        if (isTv) closeVideo();
+        else {
+          stopAudio();
+          currentStation = null;
+          markPlayingRow();
+          fp.hidden = true;
+          document.body.classList.remove('player-open');
+        }
+        break;
+      case 'volume':
+        // Volume hanya untuk player TV; radio memang tanpa volume.
+        if (isTv && videoPlayer && Number.isFinite(Number(data.value))) {
+          videoPlayer.volume = Math.min(1, Math.max(0, Number(data.value)));
+          if (videoPlayer.volume > 0) videoPlayer.muted = false;
+        }
+        break;
+      case 'mute':
+        if (isTv && videoPlayer) videoPlayer.muted = Boolean(data.value);
+        break;
+      case 'fullscreen': {
+        if (!isTv || !videoStation) return;
+        const target = videoPlayer || videoModal;
+        try {
+          if (document.fullscreenElement) document.exitFullscreen();
+          else if (target && target.requestFullscreen) target.requestFullscreen().catch(() => {});
+        } catch { /* WebView tanpa fullscreen: abaikan */ }
+        break;
+      }
+      case 'playStation': {
+        const found = stations.find((s) => s.id === data.id && (s.type || page) === page);
+        if (found) playStation(found);
+        break;
+      }
+      default:
+        return; // aksi tidak dikenal: abaikan
+    }
+    setTimeout(() => remoteSendState(true), 350);
+  }
+  function remoteConnect() {
+    remoteEnsureRoom();
+    if (remoteWs && (remoteWs.readyState === WebSocket.OPEN || remoteWs.readyState === WebSocket.CONNECTING)) return;
+    let ws;
+    try { ws = new WebSocket(remoteWsUrl()); } catch { return; }
+    remoteWs = ws;
+    ws.addEventListener('open', () => {
+      try { ws.send(JSON.stringify({ type: 'hello', role: 'tv' })); } catch { /* abaikan */ }
+      remoteSetStatus(remotePhoneConnected
+        ? 'HP terhubung — remote aktif.'
+        : 'Menunggu HP memindai QR…');
+      remoteSendState(true);
+    });
+    ws.addEventListener('message', (event) => {
+      let data;
+      try { data = JSON.parse(event.data); } catch { return; }
+      if (!data) return;
+      if (data.type === 'presence' && data.role === 'phone') {
+        remotePhoneConnected = Boolean(data.connected);
+        if (remotePhoneConnected) remotePhoneEverConnected = true;
+        remoteSetStatus(remotePhoneConnected
+          ? 'HP terhubung — remote aktif. Modal ini boleh ditutup.'
+          : (remotePhoneEverConnected
+            ? 'HP terputus. Menunggu HP memindai QR…'
+            : 'Menunggu HP memindai QR…'));
+        if (remotePhoneConnected) {
+          toast('HP terhubung sebagai remote 📱');
+          remoteSendState(true);
+        }
+      } else if (data.type === 'hello' && data.from === 'phone') {
+        remotePhoneConnected = true;
+        remotePhoneEverConnected = true;
+        remoteSetStatus('HP terhubung — remote aktif. Modal ini boleh ditutup.');
+        remoteSendState(true);
+      } else if (data.type === 'command') {
+        remoteHandleCommand(data);
+      }
+    });
+    ws.addEventListener('close', () => {
+      if (remoteWs === ws) remoteWs = null;
+      remotePhoneConnected = false;
+      remoteSetStatus('Sambungan remote terputus, menyambung lagi…');
+      if (remoteReconnectTimer) clearTimeout(remoteReconnectTimer);
+      remoteReconnectTimer = setTimeout(remoteConnect, 3000);
+    });
+    ws.addEventListener('error', () => { try { ws.close(); } catch { /* abaikan */ } });
+  }
+  function remoteRenderQr() {
+    remoteEnsureRoom();
+    const url = `${remotePublicOrigin()}/remote.html?room=${encodeURIComponent(remoteRoom)}&token=${encodeURIComponent(remoteToken)}`;
+    if (remoteCode) remoteCode.textContent = remoteRoom;
+    if (!remoteQr) return;
+    remoteQr.innerHTML = '';
+    if (typeof window.qrcode === 'function') {
+      try {
+        const qr = window.qrcode(0, 'M');
+        qr.addData(url);
+        qr.make();
+        remoteQr.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 12, scalable: true });
+        return;
+      } catch { /* jatuh ke tautan teks di bawah */ }
+    }
+    const link = document.createElement('a');
+    link.href = url;
+    link.textContent = url;
+    remoteQr.appendChild(link);
+  }
+  function openRemote() {
+    if (!remoteModal) return;
+    remoteRenderQr();
+    remoteModal.hidden = false;
+    document.body.classList.add('remote-open');
+    remoteConnect();
+    remoteSetStatus(remotePhoneConnected
+      ? 'HP terhubung — remote aktif. Modal ini boleh ditutup.'
+      : 'Menunggu HP memindai QR…');
+    if (remoteClose) remoteClose.focus();
+  }
+  function closeRemote() {
+    if (!remoteModal || remoteModal.hidden) return;
+    remoteModal.hidden = true;
+    document.body.classList.remove('remote-open');
+    if (remoteBtn) remoteBtn.focus();
+  }
+  if (remoteBtn) remoteBtn.addEventListener('click', openRemote);
+  if (remoteClose) remoteClose.addEventListener('click', closeRemote);
+  if (remoteBackdrop) remoteBackdrop.addEventListener('click', closeRemote);
+  if (remoteModal) {
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !remoteModal.hidden) closeRemote();
+    });
+  }
+  // Keadaan player berubah dari banyak jalur (klik, gagal, ganti kanal):
+  // potret berkala yang murah lebih andal daripada mengait semua jalur.
+  remoteStateTimer = setInterval(() => {
+    if (remoteWs && remoteWs.readyState === WebSocket.OPEN) remoteSendState(false);
+  }, 1000);
+  if (new URLSearchParams(location.search).get('remote') === '1') {
+    setTimeout(openRemote, 400);
+  }
+
   // --- Init ---
   render();
   renderProvinsi();

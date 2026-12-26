@@ -11,3 +11,4 @@ LICENSE
 .gitignore
 wrangler.toml
 .assetsignore
+src/

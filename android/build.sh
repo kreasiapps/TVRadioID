@@ -32,7 +32,7 @@ done
 echo "==> Menyalin aset situs ke assets/www"
 rm -rf "$HERE/assets/www"
 mkdir -p "$HERE/assets/www"
-for f in index.html radio.html tv.html style.css compact.css script.js stations-data.js stations.json hls.min.js QRIS.png extras.js channel-source.js download.html downloads.js downloads-ui.js; do
+for f in index.html radio.html tv.html remote.html style.css compact.css script.js qrcode.js stations-data.js stations.json hls.min.js QRIS.png extras.js channel-source.js download.html downloads.js downloads-ui.js; do
   cp "$SITE/$f" "$HERE/assets/www/$f"
 done
 
@@ -49,8 +49,8 @@ echo "==> Kompilasi resource"
   -A "$HERE/assets" \
   --min-sdk-version 21 \
   --target-sdk-version 35 \
-  --version-code 12 \
-  --version-name 2.0 \
+  --version-code 13 \
+  --version-name 2.1 \
   "$HERE/build/res.zip"
 
 echo "==> Kompilasi Java"
