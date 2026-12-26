@@ -19,7 +19,7 @@ BT="$SDK/build-tools/35.0.0"
 ANDROID_JAR="$SDK/platforms/android-35/android.jar"
 KEYSTORE="$HERE/tvradio.keystore"
 KEYPASS="tvradio"
-OUT="$HERE/TVRadioID-2.0.apk"
+OUT="$HERE/TVRadioID-2.1.apk"
 
 for f in "$BT/aapt2" "$BT/d8" "$BT/apksigner" "$BT/zipalign" "$ANDROID_JAR"; do
   if [ ! -f "$f" ]; then
