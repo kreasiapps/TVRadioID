@@ -10,3 +10,6 @@ tvradio.tar.gz
 # Kunci penandatanganan APK — jangan pernah masuk repo publik
 *.keystore
 *.jks
+
+# State lokal wrangler dev
+.wrangler/

@@ -256,7 +256,7 @@ TEMPLATE = '''<!DOCTYPE html>
   <script src="stations-data.js?v=11"></script>
   <script src="channel-source.js?v=7"></script>
   <script src="extras.js?v=3"></script>
-  <script src="script.js?v=61"></script>
+  <script src="script.js?v=62"></script>
 </body>
 </html>
 '''

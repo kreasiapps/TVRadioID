@@ -1032,22 +1032,18 @@
       if (videoPlayer && videoPlayer.paused) return;
       setBufferStat(station.id, 10000);
       showVideoOverlay('Buffering > 10 detik', 'red');
+      // Tanpa dialog native: confirm() membekukan JS halaman sehingga
+      // perintah QR Remote dari HP tidak bisa masuk selama dialog tampil.
+      // Auto-next menyala = langsung pindah; mati = tetap menunggu.
       if (!autoNextOnBuffer) {
         clearBufferWatchdog();
         armBufferWatchdog();
         showVideoOverlay('Menunggu buffering… (auto-next off)', 'yellow');
         return;
       }
-      const move = window.confirm('Buffering lebih dari 10 detik. Pindah ke kanal berikutnya?\n\nOK = Pindah, Batal = Tetap menunggu.');
-      if (session !== videoSession || videoStation !== station) return;
-      if (move) {
-        markOffline(station, 'Buffering > 10 detik');
-        switchVideoBy(1, true);
-      } else {
-        clearBufferWatchdog();
-        armBufferWatchdog();
-        showVideoOverlay('Menunggu buffering…', 'yellow');
-      }
+      markOffline(station, 'Buffering > 10 detik');
+      toast('Buffering lama, pindah ke kanal berikutnya');
+      switchVideoBy(1, true);
     }, 10000);
   }
   function navItemsFor(station) {
@@ -2231,10 +2227,15 @@
   stations = mergeSourceChannels(stations);
 
   // --- QR Remote: HP jadi remote lewat relay Worker /api/remote/ws ---
-  // Protokol JSON (lihat src/worker.js): TV mengirim {type:'state',...},
-  // HP mengirim {type:'command',action,...}. Perintah divalidasi di sini:
-  // hanya aksi yang dikenal dan id stasiun yang ada di data halaman ini.
-  // Tidak ada jalur ke panel admin/PIN lewat remote.
+  // Protokol JSON (lihat src/worker.js): TV mengirim {type:'state',...}
+  // termasuk page (mode tv/radio), country (array kode negara aktif) dan
+  // category (filter kategori aktif); HP mengirim {type:'command',action,...}
+  // dengan aksi toggle/play/pause/next/prev/stop/volume/mute/fullscreen/
+  // playStation/setCountry/setCategory/setMode. Perintah divalidasi di sini:
+  // hanya aksi yang dikenal, id stasiun yang ada di data halaman ini, dan
+  // nilai negara/kategori/mode yang dikenal. Sesi room/token disimpan di
+  // sessionStorage supaya pindah mode tv.html ⇄ radio.html tetap nyambung
+  // tanpa scan QR ulang. Tidak ada jalur ke panel admin/PIN lewat remote.
   const remoteBtn = document.getElementById('remote-btn');
   const remoteModal = document.getElementById('remote-modal');
   const remoteClose = document.getElementById('remote-close');
@@ -2258,11 +2259,32 @@
     else for (let i = 0; i < bytes; i++) buf[i] = Math.floor(Math.random() * 256);
     return buf;
   }
+  const REMOTE_SESSION_KEY = 'tvradio_remote_session';
+  function remoteSaveSession() {
+    try {
+      sessionStorage.setItem(REMOTE_SESSION_KEY,
+        JSON.stringify({ room: remoteRoom, token: remoteToken }));
+    } catch { /* sessionStorage tidak tersedia: sesi hanya di halaman ini */ }
+  }
+  function remoteRestoreSession() {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(REMOTE_SESSION_KEY) || 'null');
+      if (saved && /^[A-Za-z0-9-]{4,32}$/.test(saved.room || '')
+          && typeof saved.token === 'string' && saved.token.length >= 16) {
+        remoteRoom = saved.room;
+        remoteToken = saved.token;
+        return true;
+      }
+    } catch { /* abaikan */ }
+    return false;
+  }
   function remoteEnsureRoom() {
     if (remoteRoom && remoteToken) return;
+    if (remoteRestoreSession()) return;
     const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
     remoteRoom = Array.from(remoteRandom(6), (b) => alphabet[b % alphabet.length]).join('');
     remoteToken = Array.from(remoteRandom(18), (b) => b.toString(16).padStart(2, '0')).join('');
+    remoteSaveSession();
   }
   function remotePublicOrigin() {
     // Di APK (appassets.local) dan domain publik QR selalu menunjuk domain
@@ -2293,6 +2315,8 @@
     return {
       type: 'state',
       page,
+      country: countryFilters.slice(),
+      category: pageFilter,
       station: station ? {
         id: station.id,
         name: station.name || '',
@@ -2376,6 +2400,64 @@
         const found = stations.find((s) => s.id === data.id && (s.type || page) === page);
         if (found) playStation(found);
         break;
+      }
+      case 'setCountry': {
+        // value: kode negara 2 huruf yang ada di data halaman ini, atau
+        // 'all' untuk semua negara.
+        const value = String(data.value || '').toUpperCase();
+        if (value === 'ALL') {
+          applyCountryFilters([]);
+        } else if (/^[A-Z]{2}$/.test(value)
+            && stations.some((s) => s.type === page
+              && normalizeCountry(s.country) === value)) {
+          applyCountryFilters([value]);
+        } else return;
+        toast(value === 'ALL' ? 'Semua negara' : `Negara: ${value}`);
+        break;
+      }
+      case 'setCategory': {
+        // value harus salah satu opsi kategori halaman ini dan tidak
+        // nonaktif (nasional/regional hanya untuk Indonesia).
+        const value = String(data.value || '');
+        const options = filterTabs
+          ? (filterTabs.tagName === 'SELECT'
+            ? Array.from(filterTabs.options)
+            : Array.from(filterTabs.querySelectorAll('[data-filter]')))
+          : [];
+        const entry = options.find((o) => (o.value || o.dataset.filter) === value);
+        if (!entry || entry.disabled) return;
+        pageFilter = value;
+        if (filterTabs.tagName === 'SELECT') filterTabs.value = value;
+        else options.forEach((o) => {
+          const active = o === entry;
+          o.classList.toggle('active', active);
+          o.setAttribute('aria-selected', String(active));
+        });
+        if (scanning) stopScan('Scan dihentikan');
+        render();
+        break;
+      }
+      case 'setMode': {
+        // Pindah halaman TV ⇄ Radio; sesi remote disimpan supaya halaman
+        // tujuan menyambung ulang ke room yang sama tanpa scan QR ulang.
+        const value = String(data.value || '');
+        if ((value !== 'tv' && value !== 'radio') || value === page) return;
+        remoteEnsureRoom();
+        remoteSaveSession();
+        if (isTv) closeVideo();
+        else {
+          stopAudio();
+          currentStation = null;
+          markPlayingRow();
+          if (fp) fp.hidden = true;
+          document.body.classList.remove('player-open');
+        }
+        const target = new URL(value === 'tv' ? 'tv.html' : 'radio.html', location.href);
+        if (countryFilters.length) {
+          target.searchParams.set('country', countryFilters.join(','));
+        }
+        location.href = target.pathname + target.search;
+        return; // halaman berganti; state baru dikirim halaman tujuan
       }
       default:
         return; // aksi tidak dikenal: abaikan
@@ -2481,6 +2563,10 @@
   }, 1000);
   if (new URLSearchParams(location.search).get('remote') === '1') {
     setTimeout(openRemote, 400);
+  } else if (remoteBtn && remoteRestoreSession()) {
+    // Sesi dari halaman sebelumnya (mis. habis pindah mode dari HP):
+    // sambung ulang diam-diam, indikator tombol menunjukkan HP terhubung.
+    remoteConnect();
   }
 
   // --- Init ---

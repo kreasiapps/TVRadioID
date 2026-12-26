@@ -12,3 +12,4 @@ LICENSE
 wrangler.toml
 .assetsignore
 src/
+.wrangler/

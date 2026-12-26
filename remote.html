@@ -41,6 +41,12 @@
     .volume{display:flex;align-items:center;gap:.8rem;background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:.8rem 1rem;margin-bottom:1rem}
     .volume button{min-width:52px;min-height:52px;border-radius:14px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:1.2rem}
     .volume input[type=range]{flex:1;accent-color:var(--accent);height:44px}
+    .mode{display:grid;grid-template-columns:1fr 1fr;gap:.45rem;background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:.45rem;margin-bottom:.7rem}
+    .mode button{min-height:52px;border-radius:13px;border:1px solid transparent;background:transparent;color:var(--muted);font-size:1rem;font-weight:800}
+    .mode button.active{background:var(--accent);color:#fff}
+    .pickers{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin-bottom:.7rem}
+    .picker{display:flex;flex-direction:column;gap:.35rem;font-size:.72rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+    .picker select{width:100%;min-height:52px;padding:.7rem .8rem;border-radius:16px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:16px;text-transform:none;letter-spacing:normal}
     .search{width:100%;min-height:54px;padding:.8rem 1rem;border-radius:16px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:16px;margin-bottom:.7rem}
     .search::placeholder{color:var(--muted)}
     .list{display:flex;flex-direction:column;gap:.45rem}
@@ -85,6 +91,20 @@
     <button type="button" class="ctl" id="btn-stop"><span class="ic">⏹</span>Berhenti</button>
   </div>
 
+  <div class="mode" role="group" aria-label="Mode TV atau Radio">
+    <button type="button" id="mode-tv" aria-pressed="true">📺 TV</button>
+    <button type="button" id="mode-radio" aria-pressed="false">📻 Radio</button>
+  </div>
+
+  <div class="pickers">
+    <label class="picker">Negara
+      <select id="country-select" aria-label="Pilih negara"></select>
+    </label>
+    <label class="picker">Kategori
+      <select id="category-select" aria-label="Pilih kategori"></select>
+    </label>
+  </div>
+
   <div class="section-label" id="list-label">Pilih kanal</div>
   <input type="search" class="search" id="search" placeholder="Cari kanal…" aria-label="Cari kanal" autocomplete="off" />
   <div class="list" id="list"></div>
@@ -95,8 +115,9 @@
   (() => {
     'use strict';
     // QR Remote sisi HP. Protokol JSON lewat relay /api/remote/ws
-    // (lihat src/worker.js): HP mengirim {type:'command',action,...},
-    // TV mengirim {type:'state',page,station,playing,volume,muted}.
+    // (lihat src/worker.js): HP mengirim {type:'command',action,...}
+    // termasuk setCountry/setCategory/setMode; TV mengirim
+    // {type:'state',page,country,category,station,playing,volume,muted}.
     const params = new URLSearchParams(location.search);
     const room = params.get('room') || '';
     const token = params.get('token') || '';
@@ -114,6 +135,10 @@
     const listEl = document.getElementById('list');
     const hintEl = document.getElementById('hint');
     const listLabel = document.getElementById('list-label');
+    const modeTvBtn = document.getElementById('mode-tv');
+    const modeRadioBtn = document.getElementById('mode-radio');
+    const countrySelect = document.getElementById('country-select');
+    const categorySelect = document.getElementById('category-select');
 
     let ws = null;
     let reconnectDelay = 1000;
@@ -121,6 +146,35 @@
     let page = 'tv';
     let currentId = null;
     let muted = false;
+    // Pilihan negara/kategori di HP; mengikuti state TV, berubah saat
+    // pengguna memilih di sini (perintah dikirim ke TV).
+    let selCountry = 'ID'; // '' = semua negara
+    let selCategory = 'nasional';
+
+    // Kategori sama persis dengan opsi di tv.html/radio.html.
+    const CATEGORIES = {
+      tv: [
+        ['all', 'Semua'], ['sumber', 'Sumber Eksternal'], ['nasional', 'Nasional'],
+        ['regional', 'Regional'], ['religi', 'Religi'], ['olahraga', 'Olahraga'],
+        ['film', 'Film'], ['komedi', 'Komedi'], ['hiburan', 'Hiburan'],
+        ['anak', 'Anak'], ['musik', 'Musik'], ['dokumenter', 'Dokumenter'],
+        ['berita', 'Berita'],
+      ],
+      radio: [
+        ['all', 'Semua'], ['nasional', 'Indonesia'], ['internasional', 'Internasional'],
+        ['jabodetabek', 'Jabodetabek'], ['jawa', 'Jawa'], ['sumatera', 'Sumatera'],
+        ['kalimantan', 'Kalimantan'], ['sulawesi', 'Sulawesi'],
+        ['bali-nusa', 'Bali & Nusa'], ['maluku', 'Maluku'], ['papua', 'Papua'],
+      ],
+    };
+    function normalizeCountry(code) {
+      const c = String(code || '').trim().toUpperCase();
+      return c === 'UK' ? 'GB' : c;
+    }
+    function flagEmoji(cc) {
+      if (!/^[A-Z]{2}$/.test(cc)) return '🌐';
+      return String.fromCodePoint(...[...cc].map((c) => 127397 + c.charCodeAt(0)));
+    }
 
     function setStatus(text, cls) {
       statusText.textContent = text;
@@ -205,10 +259,74 @@
       }
       return initialOf(station && station.name);
     }
-    function applyState(state) {
-      if (state.page === 'tv' || state.page === 'radio') {
-        if (state.page !== page) { page = state.page; renderList(); }
+    function renderPickers() {
+      modeTvBtn.classList.toggle('active', page === 'tv');
+      modeRadioBtn.classList.toggle('active', page === 'radio');
+      modeTvBtn.setAttribute('aria-pressed', String(page === 'tv'));
+      modeRadioBtn.setAttribute('aria-pressed', String(page === 'radio'));
+      // Negara yang punya kanal/stasiun di mode aktif, Indonesia di atas.
+      const counts = new Map();
+      allStations.forEach((s) => {
+        if ((s.type || 'tv') !== page) return;
+        const code = normalizeCountry(s.country);
+        if (/^[A-Z]{2}$/.test(code)) counts.set(code, (counts.get(code) || 0) + 1);
+      });
+      let names = null;
+      try { names = new Intl.DisplayNames(['id'], { type: 'region' }); } catch { /* abaikan */ }
+      const entries = Array.from(counts.entries()).map(([code, n]) => {
+        let name = code;
+        try { name = (names && names.of(code)) || code; } catch { /* abaikan */ }
+        return { code, name, n };
+      }).sort((a, b) => (a.code === 'ID' ? -1 : b.code === 'ID' ? 1
+        : a.name.localeCompare(b.name, 'id')));
+      countrySelect.innerHTML = '';
+      const allOpt = document.createElement('option');
+      allOpt.value = '';
+      allOpt.textContent = '🌐 Semua negara';
+      countrySelect.appendChild(allOpt);
+      entries.forEach((e) => {
+        const opt = document.createElement('option');
+        opt.value = e.code;
+        opt.textContent = `${flagEmoji(e.code)} ${e.name} (${e.n})`;
+        countrySelect.appendChild(opt);
+      });
+      if (selCountry && !counts.has(selCountry)) {
+        // Negara terpilih tidak ada di mode ini: tampilkan apa adanya
+        // supaya pilihan pengguna tidak berubah diam-diam.
+        const opt = document.createElement('option');
+        opt.value = selCountry;
+        opt.textContent = `${flagEmoji(selCountry)} ${selCountry} (0)`;
+        countrySelect.appendChild(opt);
       }
+      countrySelect.value = selCountry;
+      // Kategori mode aktif; nasional/regional hanya untuk Indonesia.
+      categorySelect.innerHTML = '';
+      CATEGORIES[page].forEach(([value, label]) => {
+        const opt = document.createElement('option');
+        opt.value = value;
+        opt.textContent = label;
+        if ((value === 'nasional' || value === 'regional')
+            && selCountry && selCountry !== 'ID') opt.disabled = true;
+        categorySelect.appendChild(opt);
+      });
+      if (!CATEGORIES[page].some(([v]) => v === selCategory)) selCategory = 'all';
+      categorySelect.value = selCategory;
+    }
+    function applyState(state) {
+      let pickersDirty = false;
+      if (state.page === 'tv' || state.page === 'radio') {
+        if (state.page !== page) { page = state.page; pickersDirty = true; }
+      }
+      if (Array.isArray(state.country)) {
+        const next = state.country.length === 1 ? normalizeCountry(state.country[0])
+          : (state.country.length === 0 ? '' : selCountry);
+        if (next !== selCountry) { selCountry = next; pickersDirty = true; }
+      }
+      if (typeof state.category === 'string' && state.category !== selCategory) {
+        selCategory = state.category;
+        pickersDirty = true;
+      }
+      if (pickersDirty) { renderPickers(); renderList(); }
       const station = state.station || null;
       currentId = station ? station.id : null;
       nowName.textContent = station ? station.name : 'Belum ada kanal diputar';
@@ -234,11 +352,22 @@
     }
 
     const allStations = Array.isArray(window.STATIONS_DATA) ? window.STATIONS_DATA : [];
+    function matchesCategory(s) {
+      if (selCategory === 'all') return true;
+      // Sama seperti matchesFilter di script.js: nasional/regional
+      // hanya berlaku untuk kanal Indonesia.
+      if ((selCategory === 'nasional' || selCategory === 'regional')
+          && normalizeCountry(s.country) !== 'ID') return false;
+      return s.category === selCategory;
+    }
     function renderList() {
       const q = searchInput.value.trim().toLowerCase();
       const items = allStations
         .filter((s) => (s.type || 'tv') === page)
-        .filter((s) => !q || String(s.name || '').toLowerCase().includes(q))
+        .filter((s) => !selCountry || normalizeCountry(s.country) === selCountry)
+        .filter(matchesCategory)
+        .filter((s) => !q || [s.name, s.city, s.province]
+          .some((v) => String(v || '').toLowerCase().includes(q)))
         .sort((a, b) => {
           const aId = a.country === 'ID' ? 0 : 1;
           const bId = b.country === 'ID' ? 0 : 1;
@@ -274,6 +403,36 @@
       }
     }
     searchInput.addEventListener('input', renderList);
+    modeTvBtn.addEventListener('click', () => setMode('tv'));
+    modeRadioBtn.addEventListener('click', () => setMode('radio'));
+    function setMode(next) {
+      if (next === page) return;
+      // Optimistis: TV pindah halaman dan menyambung ulang ke room yang
+      // sama; state barunya akan menyelaraskan pilihan di sini.
+      page = next;
+      selCategory = next === 'tv'
+        ? ((!selCountry || selCountry === 'ID') ? 'nasional' : 'all')
+        : 'all';
+      renderPickers();
+      renderList();
+      command('setMode', { value: next });
+    }
+    countrySelect.addEventListener('change', () => {
+      selCountry = countrySelect.value;
+      if (selCountry && selCountry !== 'ID'
+          && (selCategory === 'nasional' || selCategory === 'regional')) {
+        selCategory = 'all';
+      }
+      renderPickers();
+      renderList();
+      command('setCountry', { value: selCountry || 'all' });
+      if (selCategory === 'all') command('setCategory', { value: 'all' });
+    });
+    categorySelect.addEventListener('change', () => {
+      selCategory = categorySelect.value;
+      renderList();
+      command('setCategory', { value: selCategory });
+    });
 
     document.getElementById('btn-toggle').addEventListener('click', () => command('toggle'));
     document.getElementById('btn-prev').addEventListener('click', () => command('prev'));
@@ -288,6 +447,7 @@
         () => command('volume', { value: Number(volumeInput.value) / 100 }), 120);
     });
 
+    renderPickers();
     renderList();
     connect();
   })();
